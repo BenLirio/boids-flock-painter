@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Boids Flock Painter</title>
+  <meta property="og:title" content="Boids Flock Painter">
+  <meta property="og:description" content="Tap to place glowing attractors and watch 200 boids swoop and paint neon trails across the canvas. Every session is a unique procedural painting.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="">
+  <script src="https://cdn.jsdelivr.net/npm/p5@1.9.3/lib/p5.min.js"></script>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <canvas id="overlay-canvas"></canvas>
+  <div id="ui">
+    <div id="title-area">
+      <h1>Boids Flock Painter</h1>
+      <p id="hint">tap anywhere to release a color — watch them paint</p>
+    </div>
+    <div id="controls">
+      <button id="btn-save" onclick="saveCanvas()">Save my painting</button>
+      <button id="btn-reset" onclick="resetCanvas()">Reset</button>
+    </div>
+  </div>
+  <div id="share" style="display:none">
+    <button onclick="share()">Share your result!</button>
+  </div>
+</body>
+</html>
