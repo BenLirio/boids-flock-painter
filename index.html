@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Boids Flock Painter</title>
   <meta property="og:title" content="Boids Flock Painter">
-  <meta property="og:description" content="Tap to place glowing attractors and watch 200 boids swoop and paint neon trails across the canvas. Every session is a unique procedural painting.">
+  <meta property="og:description" content="Tap to drop glowing beacons and watch flocks of boids swoop and split around them. A live, hypnotic ballet of emergent motion.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://benlirio.com/boids-flock-painter/">
   <script src="https://cdn.jsdelivr.net/npm/p5@1.9.3/lib/p5.min.js"></script>
@@ -14,19 +14,14 @@
   <script src="feedback.js" defer></script>
 </head>
 <body>
-  <canvas id="overlay-canvas"></canvas>
   <div id="ui">
     <div id="title-area">
       <h1>Boids Flock Painter</h1>
-      <p id="hint">tap anywhere to drop a color beacon — nearby boids adopt its hue and paint trails in that color</p>
+      <p id="hint">tap anywhere to drop a beacon — boids split into flocks, each chasing its own color</p>
     </div>
     <div id="controls">
-      <button id="btn-save" onclick="saveCanvas()">Save my painting</button>
-      <button id="btn-reset" onclick="resetCanvas()">Reset</button>
+      <button id="btn-reset" onclick="resetCanvas()">Clear beacons</button>
     </div>
-  </div>
-  <div id="share" style="display:none">
-    <button onclick="share()">Share your result!</button>
   </div>
 </body>
 </html>

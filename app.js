@@ -1,26 +1,48 @@
 // Boids Flock Painter — p5.js interactive art
-// Boids with separation/alignment/cohesion + colored attractor tap mechanic
-// Boids pick up the color of the attractor they're near and trail paint behind them
-// Risograph/zine aesthetic: neon trails on dark navy, ink-bleed glow
+// The core appeal is WATCHING the boids move. We aim for:
+//   1. Vibrant, clean neon trails that fade cleanly (no muddy grey residue).
+//   2. Multiple distinct flocks even on a phone screen — smaller attractor radius
+//      so two taps on a small viewport form two separate swarms, not one.
+//   3. No save/export framing. It's a live ballet, not a painting tool.
 
-// Boid count scales with viewport area so mobile doesn't feel cramped
+// ------- Tunables --------
+// Attractor reach: how far a beacon pulls boids from. We express it as a fraction
+// of the smaller viewport dimension so phones get proportionally smaller reach,
+// which is what enables multi-flock behavior on small screens.
+function computeAttractorRadius() {
+  const minDim = Math.min(window.innerWidth, window.innerHeight);
+  // ~28% of the short side. On a 400px phone this is ~112px, small enough that
+  // two taps 200px apart reliably form two distinct flocks.
+  return Math.max(90, Math.round(minDim * 0.28));
+}
+
+// Boid count scales with viewport area so mobile stays lively without being
+// cramped. We raise the floor (vs the old 60) so there are always enough boids
+// to form 2-3 visible sub-flocks even on small screens.
 function computeBoidCount() {
   const area = window.innerWidth * window.innerHeight;
-  // ~1 boid per 6000 px², clamped so desktop stays lively and mobile stays readable
-  return Math.max(60, Math.min(220, Math.round(area / 6000)));
+  return Math.max(90, Math.min(240, Math.round(area / 5500)));
 }
 
 let NUM_BOIDS = computeBoidCount();
-const ATTRACTOR_LIFETIME = 3200; // ms before an attractor fades out
+let ATTRACTOR_REACH = computeAttractorRadius();
+const ATTRACTOR_LIFETIME = 3600; // ms before an attractor fades out
+const MAX_LIVE_ATTRACTORS = 6;   // cap so beacons don't overlap into one mega-flock
 
-// Neon/pastel palette (HSB hues) for attractors
-const ATTRACTOR_HUES = [300, 180, 60, 30, 130, 270, 15, 200];
+// Vibrant neon palette (HSB hues) — no muted/grey hues, so trails stay alive
+const ATTRACTOR_HUES = [320, 180, 50, 15, 140, 270, 200, 350];
 
 let boids = [];
 let attractors = [];
-let pg; // persistent paint graphics buffer
 let hueIndex = 0;
 let _p; // reference to p5 instance
+
+// Persistent trail buffer. We draw a matching *opaque* backdrop color onto it
+// every frame at low alpha — this fades old trails toward the deep-space bg
+// cleanly instead of accumulating the grey haze the old version had.
+let pg;
+// Backdrop color (must match the CSS gradient's mid tone to avoid a visible seam)
+const BG_H = 235, BG_S = 72, BG_V = 8;
 
 // -- Boid class --
 class Boid {
@@ -29,9 +51,9 @@ class Boid {
     this.vel = p5.Vector.random2D().mult(p.random(1.5, 3));
     this.acc = p.createVector(0, 0);
     this.hue = p.random(360);
-    this.maxSpeed = p.random(2.2, 3.8);
-    this.maxForce = 0.12;
-    this.trailWeight = p.random(0.6, 1.6);
+    this.maxSpeed = p.random(2.4, 4.0);
+    this.maxForce = 0.13;
+    this.trailWeight = p.random(0.7, 1.5);
     this.size = p.random(3, 5);
   }
 
@@ -41,17 +63,18 @@ class Boid {
     const coh = this._cohere(boids, p);
     const att = this._attract(attractors, p);
 
-    sep.mult(1.6);
+    sep.mult(1.7);
     ali.mult(1.0);
-    coh.mult(1.0);
-    att.mult(2.2);
+    coh.mult(0.9);
+    att.mult(2.4);
 
     this.acc.add(sep).add(ali).add(coh).add(att);
 
-    // Nudge hue toward nearby attractor hue
+    // Nudge hue toward the nearest attractor — but only if actually within reach.
+    // This is what gives each flock its own distinct color.
     if (attractors.length > 0) {
       let closest = null;
-      let minD = 200;
+      let minD = ATTRACTOR_REACH;
       for (const a of attractors) {
         const d = p.dist(this.pos.x, this.pos.y, a.x, a.y);
         if (d < minD) { minD = d; closest = a; }
@@ -59,7 +82,7 @@ class Boid {
       if (closest) {
         const diff = ((closest.hue - this.hue) + 360) % 360;
         const delta = diff > 180 ? diff - 360 : diff;
-        this.hue = (this.hue + delta * 0.03 + 360) % 360;
+        this.hue = (this.hue + delta * 0.06 + 360) % 360;
       }
     }
   }
@@ -79,26 +102,26 @@ class Boid {
 
   paintTrail(pg, p) {
     const speed = this.vel.mag();
-    const alpha = p.map(speed, 0, 4, 8, 22);
-    const sat = p.map(speed, 0, 4, 55, 90);
-    // Core trail dot
-    pg.stroke(this.hue, sat, 100, alpha);
+    // Higher-saturation, higher-brightness strokes — no dull desaturated core.
+    const alpha = p.map(speed, 0, 4, 10, 28);
+    // Core trail dot — fully saturated neon
+    pg.stroke(this.hue, 90, 100, alpha);
     pg.strokeWeight(this.trailWeight);
     pg.point(this.pos.x, this.pos.y);
-    // Ink-bleed glow halo
-    pg.stroke(this.hue, sat * 0.6, 100, alpha * 0.35);
+    // Ink-bleed glow halo — same hue, slightly softer
+    pg.stroke(this.hue, 70, 100, alpha * 0.4);
     pg.strokeWeight(this.trailWeight * 3.5);
     pg.point(this.pos.x, this.pos.y);
   }
 
   draw(p) {
     p.noStroke();
-    p.fill(this.hue, 75, 100, 88);
+    p.fill(this.hue, 80, 100, 90);
     p.circle(this.pos.x, this.pos.y, this.size);
   }
 
   _separate(boids, p) {
-    const desiredSep = 28;
+    const desiredSep = 26;
     const steer = p.createVector(0, 0);
     let count = 0;
     for (const other of boids) {
@@ -117,7 +140,7 @@ class Boid {
   }
 
   _align(boids, p) {
-    const neighborDist = 60;
+    const neighborDist = 55;
     const sum = p.createVector(0, 0);
     let count = 0;
     for (const other of boids) {
@@ -132,7 +155,7 @@ class Boid {
   }
 
   _cohere(boids, p) {
-    const neighborDist = 80;
+    const neighborDist = 70;
     const sum = p.createVector(0, 0);
     let count = 0;
     for (const other of boids) {
@@ -154,8 +177,12 @@ class Boid {
       const d = p.dist(this.pos.x, this.pos.y, a.x, a.y);
       if (d < minD) { minD = d; nearest = a; }
     }
-    if (nearest && minD < 500) {
-      return this._seek(p.createVector(nearest.x, nearest.y), p);
+    // Hard cutoff at ATTRACTOR_REACH so two beacons on a small screen don't
+    // both pull on the same boids — this is how we get distinct flocks.
+    if (nearest && minD < ATTRACTOR_REACH) {
+      // Falloff so boids at the edge of reach feel gentler, stronger near center
+      const pull = p.map(minD, 0, ATTRACTOR_REACH, 1.0, 0.3);
+      return this._seek(p.createVector(nearest.x, nearest.y), p).mult(pull);
     }
     return p.createVector(0, 0);
   }
@@ -175,6 +202,10 @@ function initBoids(p) {
 }
 
 function placeAttractor(x, y, p) {
+  // Keep live attractors bounded so the canvas never collapses to one mega-flock
+  if (attractors.length >= MAX_LIVE_ATTRACTORS) {
+    attractors.shift();
+  }
   const hue = ATTRACTOR_HUES[hueIndex % ATTRACTOR_HUES.length];
   hueIndex++;
   attractors.push({ x, y, hue, born: p.millis() });
@@ -196,17 +227,18 @@ new p5(function (p) {
     pg = p.createGraphics(p.width, p.height);
     pg.colorMode(p.HSB, 360, 100, 100, 100);
     pg.pixelDensity(1);
-    pg.background(220, 40, 8);
+    pg.background(BG_H, BG_S, BG_V);
 
     initBoids(p);
   };
 
   p.draw = function () {
-    // Slow decay on the paint buffer so the background doesn't saturate to a
-    // muddy color over long sessions. A very faint navy wash is applied each
-    // frame (tiny alpha) which pulls trails back toward the background color.
+    // Clean trail decay: fade toward the backdrop each frame. Because we fade
+    // toward the *same* color as the background (not a blended neutral),
+    // trails retire to deep indigo/black instead of the grey haze the previous
+    // version left behind.
     pg.noStroke();
-    pg.fill(220, 40, 8, 1.2);
+    pg.fill(BG_H, BG_S, BG_V, 3.5);
     pg.rect(0, 0, pg.width, pg.height);
 
     // Render persistent paint buffer as backdrop
@@ -219,10 +251,10 @@ new p5(function (p) {
     for (const a of attractors) {
       const age = (now - a.born) / ATTRACTOR_LIFETIME;
 
-      // Expanding shockwave ring in the first ~220ms after tap
-      const pulseAge = (now - a.born) / 220;
+      // Expanding shockwave ring in the first ~260ms after tap
+      const pulseAge = (now - a.born) / 260;
       if (pulseAge < 1) {
-        const r = p.map(pulseAge, 0, 1, 8, 90);
+        const r = p.map(pulseAge, 0, 1, 8, 110);
         const a2 = p.map(pulseAge, 0, 1, 95, 0);
         p.noFill();
         p.stroke(a.hue, 70, 100, a2);
@@ -238,16 +270,17 @@ new p5(function (p) {
       p.fill(a.hue, 85, 100, coreAlpha * 0.75);
       p.circle(a.x, a.y, 6);
 
-      // Slow halo rings (two layers) — breathing outward
-      const alpha = p.map(age, 0, 1, 85, 0);
-      const r1 = p.map(age, 0, 1, 18, 40);
+      // Slow halo rings — breathing outward, scaled to actual attractor reach
+      // so users can see the flock boundary
+      const alpha = p.map(age, 0, 1, 70, 0);
+      const reachRing = ATTRACTOR_REACH * 0.55;
       p.noFill();
-      p.stroke(a.hue, 85, 100, alpha * 0.9);
+      p.stroke(a.hue, 80, 100, alpha * 0.9);
       p.strokeWeight(2);
-      p.circle(a.x, a.y, r1 * 2);
-      p.stroke(a.hue, 55, 100, alpha * 0.35);
-      p.strokeWeight(1.5);
-      p.circle(a.x, a.y, r1 * 4);
+      p.circle(a.x, a.y, reachRing * 2);
+      p.stroke(a.hue, 50, 100, alpha * 0.3);
+      p.strokeWeight(1.2);
+      p.circle(a.x, a.y, ATTRACTOR_REACH * 2);
     }
 
     // Update and draw boids
@@ -281,12 +314,13 @@ new p5(function (p) {
     pg = p.createGraphics(p.windowWidth, p.windowHeight);
     pg.colorMode(p.HSB, 360, 100, 100, 100);
     pg.pixelDensity(1);
-    pg.background(220, 40, 8);
+    pg.background(BG_H, BG_S, BG_V);
     pg.image(oldPg, 0, 0);
     oldPg.remove();
     p.resizeCanvas(p.windowWidth, p.windowHeight);
 
-    // Rebalance boid density for the new viewport (e.g. phone rotation)
+    // Rebalance boid density and attractor reach for the new viewport
+    ATTRACTOR_REACH = computeAttractorRadius();
     const target = computeBoidCount();
     while (boids.length > target) boids.pop();
     while (boids.length < target) boids.push(new Boid(p));
@@ -295,29 +329,10 @@ new p5(function (p) {
 });
 
 // -- Global controls (called from HTML) --
-window.saveCanvas = function () {
-  const cnv = document.querySelector('canvas');
-  if (!cnv) return;
-  const link = document.createElement('a');
-  link.download = 'boids-painting.png';
-  link.href = cnv.toDataURL('image/png');
-  link.click();
-};
-
 window.resetCanvas = function () {
   if (!pg || !_p) return;
-  pg.background(220, 40, 8);
+  pg.background(BG_H, BG_S, BG_V);
   attractors = [];
   hueIndex = 0;
   initBoids(_p);
 };
-
-// Share utility
-function share() {
-  if (navigator.share) {
-    navigator.share({ title: document.title, url: location.href });
-  } else {
-    navigator.clipboard.writeText(location.href)
-      .then(() => alert('Link copied!'));
-  }
-}

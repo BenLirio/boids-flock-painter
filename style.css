@@ -1,4 +1,4 @@
-/* Aesthetic: Risograph/zine print — dark navy background, neon/pastel ink-bleed trails, limited palette, glow feel */
+/* Aesthetic: deep-space night sky — rich indigo→black gradient, vibrant neon boid trails, no muddy residue */
 
 @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap');
 
@@ -12,20 +12,18 @@ html, body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #0a0d1a;
+  /* Radial gradient backdrop — prevents the flat muddy-grey-over-navy look.
+     The canvas draws a matching opaque backdrop each frame so trails fade
+     cleanly to this color rather than accumulating as grey haze. */
+  background: radial-gradient(ellipse at 50% 40%, #141735 0%, #07081a 55%, #030410 100%);
   font-family: 'Space Mono', monospace;
 }
 
-/* p5 canvas will be positioned by p5 itself; we layer our UI on top */
 canvas {
   display: block;
   position: fixed;
   top: 0;
   left: 0;
-}
-
-#overlay-canvas {
-  display: none; /* only used for save export */
 }
 
 #ui {
@@ -49,19 +47,20 @@ canvas {
 h1 {
   font-size: clamp(14px, 3vw, 20px);
   font-weight: 700;
-  color: #e8e0ff;
-  letter-spacing: 0.12em;
+  color: #f2ebff;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  text-shadow: 0 0 12px rgba(200, 170, 255, 0.7);
+  text-shadow: 0 0 16px rgba(180, 140, 255, 0.7);
   line-height: 1.2;
 }
 
 #hint {
   font-size: clamp(10px, 2vw, 13px);
-  color: rgba(200, 190, 240, 0.55);
+  color: rgba(210, 200, 250, 0.55);
   letter-spacing: 0.06em;
   margin-top: 6px;
   font-weight: 400;
+  max-width: 42ch;
 }
 
 #controls {
@@ -73,42 +72,24 @@ h1 {
 
 button {
   font-family: 'Space Mono', monospace;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  padding: 12px 20px;
-  min-height: 44px;
-  border: 2px solid;
-  border-radius: 0;
+  padding: 10px 16px;
+  min-height: 40px;
+  border: 1px solid rgba(255, 159, 216, 0.5);
+  border-radius: 999px;
   cursor: pointer;
-  transition: background 0.15s, color 0.15s;
-  position: relative;
+  background: rgba(10, 13, 30, 0.55);
+  color: #ffc2e6;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
 }
 
-#btn-save {
-  background: #c8aaff;
-  color: #0a0d1a;
-  border-color: #c8aaff;
-  box-shadow: 0 0 14px rgba(200, 170, 255, 0.5), 2px 2px 0 #7a50d0;
-}
-
-#btn-save:hover, #btn-save:focus {
-  background: #e0d0ff;
-  border-color: #e0d0ff;
-}
-
-#btn-reset {
-  background: transparent;
-  color: #ff9fd8;
-  border-color: #ff9fd8;
-  box-shadow: 0 0 10px rgba(255, 159, 216, 0.3), 2px 2px 0 #a0306a;
-}
-
-#btn-reset:hover, #btn-reset:focus {
-  background: rgba(255, 159, 216, 0.12);
-}
-
-#share {
-  display: none;
+button:hover, button:focus {
+  background: rgba(255, 159, 216, 0.15);
+  border-color: rgba(255, 159, 216, 0.9);
+  color: #ffe0f0;
 }
