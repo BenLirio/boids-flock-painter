@@ -1,8 +1,16 @@
 // Boids Flock Painter — p5.js interactive art
-// 200 boids with separation/alignment/cohesion + colored attractor tap mechanic
+// Boids with separation/alignment/cohesion + colored attractor tap mechanic
+// Boids pick up the color of the attractor they're near and trail paint behind them
 // Risograph/zine aesthetic: neon trails on dark navy, ink-bleed glow
 
-const NUM_BOIDS = 200;
+// Boid count scales with viewport area so mobile doesn't feel cramped
+function computeBoidCount() {
+  const area = window.innerWidth * window.innerHeight;
+  // ~1 boid per 6000 px², clamped so desktop stays lively and mobile stays readable
+  return Math.max(60, Math.min(220, Math.round(area / 6000)));
+}
+
+let NUM_BOIDS = computeBoidCount();
 const ATTRACTOR_LIFETIME = 3200; // ms before an attractor fades out
 
 // Neon/pastel palette (HSB hues) for attractors
@@ -159,6 +167,7 @@ class Boid {
 }
 
 function initBoids(p) {
+  NUM_BOIDS = computeBoidCount();
   boids = [];
   for (let i = 0; i < NUM_BOIDS; i++) {
     boids.push(new Boid(p));
@@ -193,23 +202,51 @@ new p5(function (p) {
   };
 
   p.draw = function () {
+    // Slow decay on the paint buffer so the background doesn't saturate to a
+    // muddy color over long sessions. A very faint navy wash is applied each
+    // frame (tiny alpha) which pulls trails back toward the background color.
+    pg.noStroke();
+    pg.fill(220, 40, 8, 1.2);
+    pg.rect(0, 0, pg.width, pg.height);
+
     // Render persistent paint buffer as backdrop
     p.image(pg, 0, 0);
 
     const now = p.millis();
     attractors = attractors.filter(a => now - a.born < ATTRACTOR_LIFETIME);
 
-    // Draw attractor halos (live layer)
+    // Draw attractor halos (live layer) — bolder, more satisfying tap feedback
     for (const a of attractors) {
       const age = (now - a.born) / ATTRACTOR_LIFETIME;
-      const alpha = p.map(age, 0, 1, 80, 0);
-      const r1 = p.map(age, 0, 1, 14, 32);
+
+      // Expanding shockwave ring in the first ~220ms after tap
+      const pulseAge = (now - a.born) / 220;
+      if (pulseAge < 1) {
+        const r = p.map(pulseAge, 0, 1, 8, 90);
+        const a2 = p.map(pulseAge, 0, 1, 95, 0);
+        p.noFill();
+        p.stroke(a.hue, 70, 100, a2);
+        p.strokeWeight(2.5);
+        p.circle(a.x, a.y, r * 2);
+      }
+
+      // Bright solid core dot
+      const coreAlpha = p.map(age, 0, 1, 95, 0);
+      p.noStroke();
+      p.fill(a.hue, 25, 100, coreAlpha);
+      p.circle(a.x, a.y, 10);
+      p.fill(a.hue, 85, 100, coreAlpha * 0.75);
+      p.circle(a.x, a.y, 6);
+
+      // Slow halo rings (two layers) — breathing outward
+      const alpha = p.map(age, 0, 1, 85, 0);
+      const r1 = p.map(age, 0, 1, 18, 40);
       p.noFill();
-      p.stroke(a.hue, 80, 100, alpha * 0.6);
-      p.strokeWeight(1.5);
+      p.stroke(a.hue, 85, 100, alpha * 0.9);
+      p.strokeWeight(2);
       p.circle(a.x, a.y, r1 * 2);
-      p.stroke(a.hue, 50, 100, alpha * 0.25);
-      p.strokeWeight(1);
+      p.stroke(a.hue, 55, 100, alpha * 0.35);
+      p.strokeWeight(1.5);
       p.circle(a.x, a.y, r1 * 4);
     }
 
@@ -248,6 +285,12 @@ new p5(function (p) {
     pg.image(oldPg, 0, 0);
     oldPg.remove();
     p.resizeCanvas(p.windowWidth, p.windowHeight);
+
+    // Rebalance boid density for the new viewport (e.g. phone rotation)
+    const target = computeBoidCount();
+    while (boids.length > target) boids.pop();
+    while (boids.length < target) boids.push(new Boid(p));
+    NUM_BOIDS = target;
   };
 });
 
